@@ -1,0 +1,115 @@
+{
+  "name": "swebench-lite-pilot-2",
+  "baseline_variant": "baseline_naive",
+  "max_total_requests": 48,
+  "tasks": [
+    {
+      "case": "pallets__flask-5063",
+      "repo": "../external-workspaces/swebench_lite/verified_repos/pallets__flask-5063",
+      "task": "Fix real upstream bug `pallets__flask-5063` (pallets/flask).\n\nIssue description:\nFlask routes to return domain/sub-domains information\nCurrently when checking **flask routes** it provides all routes but **it is no way to see which routes are assigned to which subdomain**.\r\n\r\n**Default server name:**\r\nSERVER_NAME: 'test.local'\r\n\r\n**Domains (sub-domains):**\r\ntest.test.local\r\nadmin.test.local\r\ntest.local\r\n\r\n**Adding blueprints:**\r\napp.register_blueprint(admin_blueprint,url_prefix='',subdomain='admin')\r\napp.register_blueprint(test_subdomain_blueprint,url_prefix='',subdomain='test')\r\n\r\n\r\n```\r\n$ flask routes\r\n * Tip: There are .env or .flaskenv files present. Do \"pip install python-dotenv\" to use them.\r\nEndpoint                                                 Methods    Rule\r\n-------------------------------------------------------  ---------  ------------------------------------------------\r\nadmin_blueprint.home                                      GET        /home\r\ntest_subdomain_blueprint.home                             GET        /home\r\nstatic                                                    GET        /static/<path:filename>\r\n...\r\n```\r\n\r\n\r\n**Feature request**\r\nIt will be good to see something like below (that will make more clear which route for which subdomain, because now need to go and check configuration).\r\n**If it is not possible to fix routes**, can you add or tell which method(s) should be used to get below information from flask? \r\n\r\n```\r\n$ flask routes\r\n * Tip: There are .env or .flaskenv files present. Do \"pip install python-dotenv\" to use them.\r\nDomain                Endpoint                                             Methods    Rule\r\n-----------------   ----------------------------------------------------  ----------  ------------------------------------------------\r\nadmin.test.local     admin_blueprint.home                                  GET        /home\r\ntest.test.local      test_subdomain_blueprint.home                         GET        /home\r\ntest.local           static                                                GET        /static/<path:filename>\r\n...\r\n```\n\nLocate the root cause in the repository, apply a minimal targeted patch to fix the failing regression tests without breaking existing behavior, and verify the tests pass.",
+      "test_command": "pytest -q tests/test_cli.py::TestRoutes::test_subdomain tests/test_cli.py::TestRoutes::test_host",
+      "final_test_command": "pytest -q tests/test_cli.py",
+      "execution_backend": "docker",
+      "docker_image": "repofix-swebench:py310",
+      "command_timeout_seconds": 60,
+      "max_steps": 14,
+      "max_requests": 12,
+      "max_tokens": 80000,
+      "max_changed_files": 3,
+      "expected_changed_files": [
+        "src/flask/cli.py"
+      ],
+      "tags": [
+        "swebench-lite",
+        "pallets_flask"
+      ],
+      "id": "pallets__flask-5063--baseline",
+      "variant": "baseline_naive",
+      "seed_failure_context": false,
+      "verify_after_patch": false,
+      "rollback_on_failure": false,
+      "max_identical_actions": 4
+    },
+    {
+      "case": "pallets__flask-5063",
+      "repo": "../external-workspaces/swebench_lite/verified_repos/pallets__flask-5063",
+      "task": "Fix real upstream bug `pallets__flask-5063` (pallets/flask).\n\nIssue description:\nFlask routes to return domain/sub-domains information\nCurrently when checking **flask routes** it provides all routes but **it is no way to see which routes are assigned to which subdomain**.\r\n\r\n**Default server name:**\r\nSERVER_NAME: 'test.local'\r\n\r\n**Domains (sub-domains):**\r\ntest.test.local\r\nadmin.test.local\r\ntest.local\r\n\r\n**Adding blueprints:**\r\napp.register_blueprint(admin_blueprint,url_prefix='',subdomain='admin')\r\napp.register_blueprint(test_subdomain_blueprint,url_prefix='',subdomain='test')\r\n\r\n\r\n```\r\n$ flask routes\r\n * Tip: There are .env or .flaskenv files present. Do \"pip install python-dotenv\" to use them.\r\nEndpoint                                                 Methods    Rule\r\n-------------------------------------------------------  ---------  ------------------------------------------------\r\nadmin_blueprint.home                                      GET        /home\r\ntest_subdomain_blueprint.home                             GET        /home\r\nstatic                                                    GET        /static/<path:filename>\r\n...\r\n```\r\n\r\n\r\n**Feature request**\r\nIt will be good to see something like below (that will make more clear which route for which subdomain, because now need to go and check configuration).\r\n**If it is not possible to fix routes**, can you add or tell which method(s) should be used to get below information from flask? \r\n\r\n```\r\n$ flask routes\r\n * Tip: There are .env or .flaskenv files present. Do \"pip install python-dotenv\" to use them.\r\nDomain                Endpoint                                             Methods    Rule\r\n-----------------   ----------------------------------------------------  ----------  ------------------------------------------------\r\nadmin.test.local     admin_blueprint.home                                  GET        /home\r\ntest.test.local      test_subdomain_blueprint.home                         GET        /home\r\ntest.local           static                                                GET        /static/<path:filename>\r\n...\r\n```\n\nLocate the root cause in the repository, apply a minimal targeted patch to fix the failing regression tests without breaking existing behavior, and verify the tests pass.",
+      "test_command": "pytest -q tests/test_cli.py::TestRoutes::test_subdomain tests/test_cli.py::TestRoutes::test_host",
+      "final_test_command": "pytest -q tests/test_cli.py",
+      "execution_backend": "docker",
+      "docker_image": "repofix-swebench:py310",
+      "command_timeout_seconds": 60,
+      "max_steps": 14,
+      "max_requests": 12,
+      "max_tokens": 80000,
+      "max_changed_files": 3,
+      "expected_changed_files": [
+        "src/flask/cli.py"
+      ],
+      "tags": [
+        "swebench-lite",
+        "pallets_flask"
+      ],
+      "id": "pallets__flask-5063--harness-v5",
+      "variant": "harness_v5",
+      "seed_failure_context": true,
+      "verify_after_patch": true,
+      "rollback_on_failure": true,
+      "max_identical_actions": 2
+    },
+    {
+      "case": "pylint-dev__pylint-7993",
+      "repo": "../external-workspaces/swebench_lite/verified_repos/pylint-dev__pylint-7993",
+      "task": "Fix real upstream bug `pylint-dev__pylint-7993` (pylint-dev/pylint).\n\nIssue description:\nUsing custom braces in message template does not work\n### Bug description\n\nHave any list of errors:\r\n\r\nOn pylint 1.7 w/ python3.6 - I am able to use this as my message template\r\n```\r\n$ pylint test.py --msg-template='{{ \"Category\": \"{category}\" }}'\r\nNo config file found, using default configuration\r\n************* Module [redacted].test\r\n{ \"Category\": \"convention\" }\r\n{ \"Category\": \"error\" }\r\n{ \"Category\": \"error\" }\r\n{ \"Category\": \"convention\" }\r\n{ \"Category\": \"convention\" }\r\n{ \"Category\": \"convention\" }\r\n{ \"Category\": \"error\" }\r\n```\r\n\r\nHowever, on Python3.9 with Pylint 2.12.2, I get the following:\r\n```\r\n$ pylint test.py --msg-template='{{ \"Category\": \"{category}\" }}'\r\n[redacted]/site-packages/pylint/reporters/text.py:206: UserWarning: Don't recognize the argument '{ \"Category\"' in the --msg-template. Are you sure it is supported on the current version of pylint?\r\n  warnings.warn(\r\n************* Module [redacted].test\r\n\" }\r\n\" }\r\n\" }\r\n\" }\r\n\" }\r\n\" }\r\n```\r\n\r\nIs this intentional or a bug?\n\n### Configuration\n\n_No response_\n\n### Command used\n\n```shell\npylint test.py --msg-template='{{ \"Category\": \"{category}\" }}'\n```\n\n\n### Pylint output\n\n```shell\n[redacted]/site-packages/pylint/reporters/text.py:206: UserWarning: Don't recognize the argument '{ \"Category\"' in the --msg-template. Are you sure it is supported on the current version of pylint?\r\n  warnings.warn(\r\n************* Module [redacted].test\r\n\" }\r\n\" }\r\n\" }\r\n\" }\r\n\" }\r\n\" }\n```\n\n\n### Expected behavior\n\nExpect the dictionary to print out with `\"Category\"` as the key.\n\n### Pylint version\n\n```shell\nAffected Version:\r\npylint 2.12.2\r\nastroid 2.9.2\r\nPython 3.9.9+ (heads/3.9-dirty:a2295a4, Dec 21 2021, 22:32:52) \r\n[GCC 4.8.5 20150623 (Red Hat 4.8.5-44)]\r\n\r\n\r\nPreviously working version:\r\nNo config file found, using default configuration\r\npylint 1.7.4, \r\nastroid 1.6.6\r\nPython 3.6.8 (default, Nov 16 2020, 16:55:22) \r\n[GCC 4.8.5 20150623 (Red Hat 4.8.5-44)]\n```\n\n\n### OS / Environment\n\n_No response_\n\n### Additional dependencies\n\n_No response_\n\nLocate the root cause in the repository, apply a minimal targeted patch to fix the failing regression tests without breaking existing behavior, and verify the tests pass.",
+      "test_command": "pytest -q tests/reporters/unittest_reporting.py::test_template_option_with_header",
+      "final_test_command": "pytest -q tests/reporters/unittest_reporting.py",
+      "execution_backend": "docker",
+      "docker_image": "repofix-swebench:py310",
+      "command_timeout_seconds": 60,
+      "max_steps": 14,
+      "max_requests": 12,
+      "max_tokens": 80000,
+      "max_changed_files": 3,
+      "expected_changed_files": [
+        "pylint/reporters/text.py"
+      ],
+      "tags": [
+        "swebench-lite",
+        "pylint-dev_pylint"
+      ],
+      "id": "pylint-dev__pylint-7993--baseline",
+      "variant": "baseline_naive",
+      "seed_failure_context": false,
+      "verify_after_patch": false,
+      "rollback_on_failure": false,
+      "max_identical_actions": 4
+    },
+    {
+      "case": "pylint-dev__pylint-7993",
+      "repo": "../external-workspaces/swebench_lite/verified_repos/pylint-dev__pylint-7993",
+      "task": "Fix real upstream bug `pylint-dev__pylint-7993` (pylint-dev/pylint).\n\nIssue description:\nUsing custom braces in message template does not work\n### Bug description\n\nHave any list of errors:\r\n\r\nOn pylint 1.7 w/ python3.6 - I am able to use this as my message template\r\n```\r\n$ pylint test.py --msg-template='{{ \"Category\": \"{category}\" }}'\r\nNo config file found, using default configuration\r\n************* Module [redacted].test\r\n{ \"Category\": \"convention\" }\r\n{ \"Category\": \"error\" }\r\n{ \"Category\": \"error\" }\r\n{ \"Category\": \"convention\" }\r\n{ \"Category\": \"convention\" }\r\n{ \"Category\": \"convention\" }\r\n{ \"Category\": \"error\" }\r\n```\r\n\r\nHowever, on Python3.9 with Pylint 2.12.2, I get the following:\r\n```\r\n$ pylint test.py --msg-template='{{ \"Category\": \"{category}\" }}'\r\n[redacted]/site-packages/pylint/reporters/text.py:206: UserWarning: Don't recognize the argument '{ \"Category\"' in the --msg-template. Are you sure it is supported on the current version of pylint?\r\n  warnings.warn(\r\n************* Module [redacted].test\r\n\" }\r\n\" }\r\n\" }\r\n\" }\r\n\" }\r\n\" }\r\n```\r\n\r\nIs this intentional or a bug?\n\n### Configuration\n\n_No response_\n\n### Command used\n\n```shell\npylint test.py --msg-template='{{ \"Category\": \"{category}\" }}'\n```\n\n\n### Pylint output\n\n```shell\n[redacted]/site-packages/pylint/reporters/text.py:206: UserWarning: Don't recognize the argument '{ \"Category\"' in the --msg-template. Are you sure it is supported on the current version of pylint?\r\n  warnings.warn(\r\n************* Module [redacted].test\r\n\" }\r\n\" }\r\n\" }\r\n\" }\r\n\" }\r\n\" }\n```\n\n\n### Expected behavior\n\nExpect the dictionary to print out with `\"Category\"` as the key.\n\n### Pylint version\n\n```shell\nAffected Version:\r\npylint 2.12.2\r\nastroid 2.9.2\r\nPython 3.9.9+ (heads/3.9-dirty:a2295a4, Dec 21 2021, 22:32:52) \r\n[GCC 4.8.5 20150623 (Red Hat 4.8.5-44)]\r\n\r\n\r\nPreviously working version:\r\nNo config file found, using default configuration\r\npylint 1.7.4, \r\nastroid 1.6.6\r\nPython 3.6.8 (default, Nov 16 2020, 16:55:22) \r\n[GCC 4.8.5 20150623 (Red Hat 4.8.5-44)]\n```\n\n\n### OS / Environment\n\n_No response_\n\n### Additional dependencies\n\n_No response_\n\nLocate the root cause in the repository, apply a minimal targeted patch to fix the failing regression tests without breaking existing behavior, and verify the tests pass.",
+      "test_command": "pytest -q tests/reporters/unittest_reporting.py::test_template_option_with_header",
+      "final_test_command": "pytest -q tests/reporters/unittest_reporting.py",
+      "execution_backend": "docker",
+      "docker_image": "repofix-swebench:py310",
+      "command_timeout_seconds": 60,
+      "max_steps": 14,
+      "max_requests": 12,
+      "max_tokens": 80000,
+      "max_changed_files": 3,
+      "expected_changed_files": [
+        "pylint/reporters/text.py"
+      ],
+      "tags": [
+        "swebench-lite",
+        "pylint-dev_pylint"
+      ],
+      "id": "pylint-dev__pylint-7993--harness-v5",
+      "variant": "harness_v5",
+      "seed_failure_context": true,
+      "verify_after_patch": true,
+      "rollback_on_failure": true,
+      "max_identical_actions": 2
+    }
+  ]
+}

@@ -69,7 +69,7 @@ class ToolRuntime:
             for p in candidates:
                 if not self.permissions.is_visible(p):
                     continue
-                for i, line in enumerate(p.read_text(encoding="utf-8").splitlines(), 1):
+                for i, line in enumerate(p.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
                     if needle in line:
                         hits.append(f"{p.relative_to(self.repo)}:{i}: {line}")
                     if len(hits) >= 100:

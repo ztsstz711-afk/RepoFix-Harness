@@ -780,3 +780,54 @@ def test_provider_refuses_initial_action_when_prompt_and_minimum_do_not_fit():
 
     assert calls == 0
     assert raised.value.usage.requests == 0
+
+
+def test_provider_disables_thinking_after_empty_reasoning_exhaustion():
+    requests = []
+    responses = iter(
+        [
+            SimpleNamespace(
+                choices=[SimpleNamespace(message=SimpleNamespace(content="", tool_calls=[]))],
+                usage=SimpleNamespace(prompt_tokens=100, completion_tokens=3072, total_tokens=3172),
+            ),
+            SimpleNamespace(
+                choices=[
+                    SimpleNamespace(
+                        message=SimpleNamespace(
+                            content=None,
+                            tool_calls=[
+                                SimpleNamespace(
+                                    function=SimpleNamespace(name="list", arguments="{}")
+                                )
+                            ],
+                        )
+                    )
+                ],
+                usage=SimpleNamespace(prompt_tokens=120, completion_tokens=16, total_tokens=136),
+            ),
+        ]
+    )
+
+    class Completions:
+        def create(self, **kwargs):
+            requests.append(kwargs)
+            return next(responses)
+
+    provider = OpenAICompatibleProvider.__new__(OpenAICompatibleProvider)
+    provider.model = "deepseek-flash"
+    provider.max_transient_retries = 0
+    provider.max_format_retries = 2
+    provider.max_output_tokens = 3072
+    provider.patch_max_output_tokens = 4096
+    provider.thinking_mode = "auto"
+    provider.json_mode = True
+    provider.native_tool_calls = True
+    provider.client = SimpleNamespace(chat=SimpleNamespace(completions=Completions()))
+
+    decision = provider.next_action("context")
+
+    assert decision.action.name == "list"
+    assert "extra_body" not in requests[0]
+    assert requests[1]["extra_body"] == {"thinking": {"type": "disabled"}}
+    assert "thinking_fallback:disabled" in decision.diagnostics
+

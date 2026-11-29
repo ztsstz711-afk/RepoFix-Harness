@@ -1,0 +1,7 @@
+global:
+  scrape_interval: 5s
+
+scrape_configs:
+  - job_name: "repofix-api"
+    static_configs:
+      - targets: ["repofix-api:8000"]

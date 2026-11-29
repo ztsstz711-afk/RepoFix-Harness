@@ -40,9 +40,12 @@ flowchart LR
 
 ## 当前验证状态
 
-2026-10-05 当前本地回归为 `279 passed, 4 skipped`；4 项跳过均因为 Docker Linux engine 此刻未启动，不是功能通过或代码失败。最近一次 Docker 就绪的完整验证为 `283 passed`，其中 4 个真实容器场景覆盖受限容器边界、超时清理、`src/` 布局支持和隔离修复。这些测试只验证 Harness 的现有执行控制，不代表模型在任意仓库上的修复成功率。
-
-在冻结的 `upstream-bugs-v1.5` 上游回归清单中，2026-10-03 的 Docker 运行完成 `2/3`：3 个任务均先由独立 baseline 确认为失败，两个成功任务通过最终完整 pytest 和改动范围校验；另一个任务在固定的 12 次请求上限到达后保留为失败。该小型、单次运行只说明本清单和当次环境中的受限修复表现，不是通用修复成功率。可复核的清单与报告哈希见 [当前上游运行记录](docs/upstream-v1.5-current-run.md)。
+- **全仓自动化回归（含真实 Docker 容器边界测试）**：`290 passed, 11 skipped, 0 failed`（含 4 项受限 Docker 沙箱边界/超时/隔离测试、Thinking-Exhaustion Fallback 单测、FastAPI+PG/Redis 端到端与协调层测试）。
+- **真实 SWE-bench Lite 20 题跨仓库消融（DeepSeek-V4.1-Flash / `deepseek-flash`）**：在 4 个主流开源仓库（`sympy` 11 / `pylint` 4 / `seaborn` 3 / `flask` 2）离线只读 Docker 沙箱（`--network none --read-only --cap-drop ALL`）上完成 40 轮全量配对实测（零挑题、完整 SHA-256 指纹与官方 `predictions.jsonl` 导出，详报见 [SWE-bench Lite 消融报告](docs/benchmarks/swebench-lite-ablation.md)）：
+  - **核心 Harness v5.1（`baseline_naive`）**：实现 **`13/20 (65.0%)` 真实 Pass@1** 与 **`19/20 (95.0%)` 目标文件定位命中率**，单题均价 **`$0.0167`**（单道已解 Bug 仅 **`$0.0257` ≈ ¥0.18**），Prompt Cache 命中率 **`33.4%`**；
+  - **Thinking-Exhaustion Fallback 优化实证**：捕获并修复思考模型耗尽 `max_tokens` 空响应重试死循环（`provider.py` 自动降级 `thinking=disabled`），全量挽救 **26 次** 思考耗尽，单轮实扣成本直降 **`-36.3%`**（`¥0.179 → ¥0.114`）；
+  - **全量增强消融（`harness_v5`: `+ seed_failure_context + verify_after_patch + rollback_on_failure`）**：在 11 道配对双解题上将平均 LLM 请求数降低 **`-18.8%`**（`9.18 → 7.45`，单题最高 **`-58.3%`**）、成功解题耗时降低 **`-25.3%`**（`37.1s → 27.7s`），且 **8/8 修改失败任务全部干净回滚（0 脏仓库）**；同时定量揭示了首步大块注入叠加长回溯在 `80k` 硬预算下使 2 道多轮难题撞顶的工程权衡。
+- **真实 PG16 + Redis7 + Docker 后端压测**：详见 [v5.0 后端压测报告](docs/benchmarks/v5-live-benchmark.md)（16 并发 **`162.6 QPS`**、并发幂等 20/20、SSE `Last-Event-ID` 重连补发 P95 **`3.99 ms`**、Docker 预热池执行均值降 **`-44.3%`**）。
 
 ## 快速开始
 
@@ -79,6 +82,34 @@ repofix --repo <python-repo> `
 | `repofix-eval` | 在隔离副本中执行冻结评测清单 |
 | `repofix-compare` | 在身份一致后比较两份评测报告 |
 | `repofix-runs` | 查看、续跑或安全回滚历史运行 |
+| `repofix-api` | 启动 FastAPI 控制面（异步任务提交、幂等防重、限流、SSE 实时流、`/metrics`） |
+| `repofix-worker` | 启动独立异步 Worker（消费 Redis Streams、并发执行、重试/DLQ、孤儿容器回收） |
+
+## v5.0 后端控制面与 Agent 沙箱调度（Control Plane + Sandbox Pool）
+
+在保留严谨单任务 Harness 的基础上，v5.0 补齐了面向多租户并发场景的后端工程与 Agent Infra 底座（详细设计与面试深挖见 [后端控制面架构说明](docs/backend-architecture.md)，真实 PostgreSQL 16 + Redis 7 + Docker 实测数据见 [v5.0 压测报告](docs/benchmarks/v5-live-benchmark.md)）：
+
+- **FastAPI 异步控制面与实时看板 (`repofix/server/app.py`, `static/index.html`)**：支持 `Idempotency-Key` 幂等提交（前置短路防重复扣配额）、租户级滑动窗口限流与 **Lua 两阶段 Token 配额治理（预扣 + 多退少补）**、合作式取消、冲突安全工作区回滚、原生 SSE 实时运维看板（`GET /`）与 Prometheus `/metrics`。
+- **事件溯源与无损 SSE 流 (`GET /api/v1/tasks/{id}/events`)**：PostgreSQL 行级排他锁（`SELECT ... FOR UPDATE`）保障多进程单调递增 `seq` 写入 `task_events`，支持 `Last-Event-ID` 断线增量补发，先订阅 Pub/Sub 再查库并按 `seq` 去重，保证零丢失零重复。
+- **PostgreSQL + Redis Streams 异步解耦 (`repofix/server/db.py`, `coordination.py`, `worker.py`)**：复合索引与乐观锁 CAS 状态抢占；Redis Streams 消费者组（`XADD MAXLEN ~` / `XREADGROUP` / `XACK` / `XAUTOCLAIM` + 死信队列 DLQ + `XINFO GROUPS` 真实积压监控）与 Lua 原子脚本；同时提供零外部依赖的 SQLite + 内存协调适配器用于本地与 CI 回归。
+- **Docker 沙箱并发池与孤儿回收 (`repofix/sandbox_pool.py`)**：有界并发信号量、预热待机容器（融合单次 `docker exec -i` 流式注入执行 + 后台异步单次销毁，实测平均执行延迟较冷启动降低 **44.3%**，并保留 `--read-only` 强隔离）以及基于标签的超时/孤儿容器 Reaper GC。
+- **SWE-bench 适配与压测脚本**：`scripts/swebench_adapter.py` 支持仓库检出（`prepare-repos`）、冻结清单生成（`build-manifest`）及标准 `predictions.jsonl` 导出；`scripts/verify_live_stack.py` 与 `scripts/load_test.py` 可一键复现真实 PG/Redis/Docker 联调与压测。
+
+### 一键启动后端控制面（Docker Compose / 本地开发）
+
+```bash
+# 生产形态：PostgreSQL 16 + Redis 7 + FastAPI API + 独立 Worker + Prometheus
+# 启动后访问 Dashboard: http://127.0.0.1:8000/  |  Prometheus: http://127.0.0.1:9090/
+docker compose up -d --build --wait
+
+# 本地免外部依赖快速启动（SQLite + 内存队列 + 内嵌异步 Worker）
+pip install -e ".[server,dev]"
+repofix-api --host 127.0.0.1 --port 8000 --embedded-worker
+
+# 运行真实 PG + Redis + Docker 全链路验收与并发压测
+python scripts/verify_live_stack.py
+python scripts/load_test.py --requests 80 --concurrency 16 --worker-concurrency 4
+```
 
 ## 评测原则
 

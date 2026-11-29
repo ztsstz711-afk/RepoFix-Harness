@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RepoFix Control Plane v5.0</title>
+  <style>
+    :root {
+      --bg: #0b1020;
+      --panel: #121a30;
+      --border: #233054;
+      --text: #e6ecf8;
+      --muted: #8ea0c6;
+      --accent: #4f8cff;
+      --ok: #22c55e;
+      --warn: #f59e0b;
+      --err: #ef4444;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, monospace;
+      background: var(--bg);
+      color: var(--text);
+      padding: 20px;
+    }
+    .wrap { max-width: 1280px; margin: 0 auto; }
+    header {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: 18px; border-bottom: 1px solid var(--border); padding-bottom: 12px;
+    }
+    h1 { margin: 0; font-size: 20px; letter-spacing: 0.4px; }
+    .badge {
+      font-size: 12px; padding: 4px 10px; border-radius: 999px;
+      background: #1a2748; border: 1px solid var(--border); color: var(--muted);
+    }
+    .kpis {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 12px; margin-bottom: 18px;
+    }
+    .card {
+      background: var(--panel); border: 1px solid var(--border);
+      border-radius: 10px; padding: 14px;
+    }
+    .kpi-label { font-size: 12px; color: var(--muted); margin-bottom: 6px; }
+    .kpi-val { font-size: 22px; font-weight: 700; }
+    .grid { display: grid; grid-template-columns: 380px 1fr; gap: 16px; }
+    @media (max-width: 960px) { .grid { grid-template-columns: 1fr; } }
+    label { display: block; font-size: 12px; color: var(--muted); margin: 10px 0 4px; }
+    input, textarea, select {
+      width: 100%; background: #0c1326; color: var(--text);
+      border: 1px solid var(--border); border-radius: 6px; padding: 8px 10px;
+      font-family: inherit; font-size: 13px;
+    }
+    textarea { min-height: 70px; resize: vertical; }
+    button {
+      margin-top: 12px; background: var(--accent); color: #fff; border: 0;
+      border-radius: 6px; padding: 8px 14px; font-weight: 600; cursor: pointer;
+    }
+    button.secondary { background: #1e2c4f; color: var(--text); margin-top: 0; padding: 4px 10px; font-size: 12px; }
+    button.danger { background: #7f1d1d; color: #fecaca; margin-top: 0; padding: 4px 10px; font-size: 12px; }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    th, td { padding: 8px; border-bottom: 1px solid var(--border); text-align: left; }
+    th { color: var(--muted); font-weight: 600; }
+    .pill { padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; }
+    .s-success { background: #052e16; color: #86efac; }
+    .s-running, .s-queued { background: #172554; color: #93c5fd; }
+    .s-error, .s-verification_failed, .s-cancelled { background: #450a0a; color: #fca5a5; }
+    .sse-log {
+      margin-top: 14px; background: #070b16; border: 1px solid var(--border);
+      border-radius: 8px; padding: 10px; height: 240px; overflow-y: auto;
+      font-size: 12px; line-height: 1.5;
+    }
+    .ev-row { border-bottom: 1px dashed #1b2645; padding: 4px 0; }
+    .ev-seq { color: var(--accent); margin-right: 6px; }
+    .ev-type { color: var(--warn); margin-right: 8px; font-weight: 600; }
+    a { color: var(--accent); text-decoration: none; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div>
+        <h1>RepoFix Control Plane <span class="badge">v5.0 Agent Infra</span></h1>
+      </div>
+      <div style="display:flex; gap:10px; align-items:center;">
+        <a href="/docs" target="_blank">OpenAPI Docs</a>
+        <a href="/metrics" target="_blank">Prometheus /metrics</a>
+        <span class="badge" id="healthBadge">Checking...</span>
+      </div>
+    </header>
+
+    <section class="kpis">
+      <div class="card"><div class="kpi-label">Total Tasks</div><div class="kpi-val" id="kTotal">-</div></div>
+      <div class="card"><div class="kpi-label">Pass Rate</div><div class="kpi-val" id="kPass">-</div></div>
+      <div class="card"><div class="kpi-label">Total Tokens</div><div class="kpi-val" id="kTokens">-</div></div>
+      <div class="card"><div class="kpi-label">Queue / DLQ Depth</div><div class="kpi-val" id="kQueue">-</div></div>
+      <div class="card"><div class="kpi-label">Est. Cost (USD)</div><div class="kpi-val" id="kCost">-</div></div>
+    </section>
+
+    <div class="grid">
+      <section class="card">
+        <h3 style="margin-top:0;">提交修复任务（幂等 + 限流 + Token 预扣）</h3>
+        <label>目标仓库路径 (repo_path)</label>
+        <input id="repoPath" value="examples/toy_repo" />
+        <label>修复任务描述 (task)</label>
+        <textarea id="taskPrompt">Fix the failing unit tests with minimal changes.</textarea>
+        <label>执行沙箱后端 (execution_backend)</label>
+        <select id="backend">
+          <option value="local">local</option>
+          <option value="docker">docker (restricted)</option>
+          <option value="docker-pool">docker-pool (warm standby)</option>
+        </select>
+        <label>租户 ID (X-Tenant-Id)</label>
+        <input id="tenantId" value="default" />
+        <label>幂等键 (Idempotency-Key，留空自动生成)</label>
+        <input id="idemKey" placeholder="optional-idempotency-key" />
+        <button id="submitBtn">提交异步任务 (POST /api/v1/tasks)</button>
+        <div id="submitMsg" style="font-size:12px; color:var(--muted); margin-top:8px;"></div>
+      </section>
+
+      <section class="card">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <h3 style="margin:0;">任务列表与实时 SSE 轨迹</h3>
+          <button class="secondary" onclick="refreshAll()">刷新</button>
+        </div>
+        <div style="overflow-x:auto; margin-top:10px;">
+          <table>
+            <thead>
+              <tr>
+                <th>Task ID</th>
+                <th>Status</th>
+                <th>Backend</th>
+                <th>Steps</th>
+                <th>Tokens</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="taskRows"></tbody>
+          </table>
+        </div>
+        <div style="margin-top:12px; font-size:12px; color:var(--muted);">
+          实时事件流 (<code id="activeTaskLabel">点击任意任务的 Stream 按钮监听 SSE</code>)
+        </div>
+        <div class="sse-log" id="sseLog"></div>
+      </section>
+    </div>
+  </div>
+
+  <script>
+    let activeSource = null;
+
+    function statusClass(status) {
+      if (status === "success") return "s-success";
+      if (status === "queued" || status === "running") return "s-running";
+      return "s-error";
+    }
+
+    async function refreshAll() {
+      try {
+        const [readyResp, statsResp, listResp] = await Promise.all([
+          fetch("/readyz"),
+          fetch("/api/v1/stats"),
+          fetch("/api/v1/tasks?limit=15")
+        ]);
+        const ready = await readyResp.json();
+        document.getElementById("healthBadge").textContent =
+          ready.status === "ready" ? "DB & Broker Ready" : "Degraded";
+        const stats = await statsResp.json();
+        document.getElementById("kTotal").textContent = stats.total_tasks;
+        document.getElementById("kPass").textContent = (stats.pass_rate * 100).toFixed(1) + "%";
+        document.getElementById("kTokens").textContent = stats.total_tokens.toLocaleString();
+        document.getElementById("kQueue").textContent = `${stats.queue_depth} / ${stats.dlq_depth}`;
+        document.getElementById("kCost").textContent = "$" + Number(stats.estimated_cost_usd || 0).toFixed(4);
+
+        const data = await listResp.json();
+        const tbody = document.getElementById("taskRows");
+        tbody.innerHTML = "";
+        for (const t of data.items) {
+          const tr = document.createElement("tr");
+          tr.innerHTML = `
+            <td><code>${t.id}</code></td>
+            <td><span class="pill ${statusClass(t.status)}">${t.status}</span></td>
+            <td>${t.execution_backend}</td>
+            <td>${t.steps_completed}</td>
+            <td>${t.usage.total_tokens}</td>
+            <td style="display:flex; gap:6px;">
+              <button class="secondary" onclick="watchSSE('${t.id}')">Stream</button>
+              <button class="danger" onclick="cancelTask('${t.id}')">Cancel</button>
+            </td>
+          `;
+          tbody.appendChild(tr);
+        }
+      } catch (err) {
+        document.getElementById("healthBadge").textContent = "Offline";
+      }
+    }
+
+    function watchSSE(taskId) {
+      if (activeSource) activeSource.close();
+      const log = document.getElementById("sseLog");
+      log.innerHTML = "";
+      document.getElementById("activeTaskLabel").textContent = `/api/v1/tasks/${taskId}/events`;
+      activeSource = new EventSource(`/api/v1/tasks/${taskId}/events`);
+      const handleEvent = (ev) => {
+        const parsed = JSON.parse(ev.data);
+        const div = document.createElement("div");
+        div.className = "ev-row";
+        div.innerHTML = `<span class="ev-seq">#${parsed.seq}</span><span class="ev-type">${parsed.event_type}</span><span>${JSON.stringify(parsed.payload)}</span>`;
+        log.appendChild(div);
+        log.scrollTop = log.scrollHeight;
+        if (parsed.payload && parsed.payload.terminal) {
+          activeSource.close();
+          refreshAll();
+        }
+      };
+      ["task_queued","task_started","preflight","baseline","model_request","step","budget","stalled","rollback","task_completed","task_cancelled","task_failed","task_requeued"].forEach(
+        (name) => activeSource.addEventListener(name, handleEvent)
+      );
+    }
+
+    async function cancelTask(taskId) {
+      await fetch(`/api/v1/tasks/${taskId}/cancel`, { method: "POST" });
+      refreshAll();
+    }
+
+    document.getElementById("submitBtn").addEventListener("click", async () => {
+      const msg = document.getElementById("submitMsg");
+      const headers = {
+        "Content-Type": "application/json",
+        "X-Tenant-Id": document.getElementById("tenantId").value || "default"
+      };
+      const idem = document.getElementById("idemKey").value.trim();
+      if (idem) headers["Idempotency-Key"] = idem;
+      const body = {
+        repo_path: document.getElementById("repoPath").value.trim(),
+        task: document.getElementById("taskPrompt").value.trim(),
+        execution_backend: document.getElementById("backend").value
+      };
+      const resp = await fetch("/api/v1/tasks", { method: "POST", headers, body: JSON.stringify(body) });
+      const data = await resp.json();
+      if (resp.ok) {
+        msg.textContent = `${resp.status} ${data.deduplicated ? "(幂等命中复用)" : "(已入队)"} -> ${data.task.id}`;
+        refreshAll();
+        watchSSE(data.task.id);
+      } else {
+        msg.textContent = `错误 ${resp.status}: ${data.detail || JSON.stringify(data)}`;
+      }
+    });
+
+    refreshAll();
+    setInterval(refreshAll, 5000);
+  </script>
+</body>
+</html>

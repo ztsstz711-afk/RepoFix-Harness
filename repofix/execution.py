@@ -153,6 +153,10 @@ def create_pytest_executor(backend: str, docker_image: str) -> PytestExecutor:
         return LocalPytestExecutor()
     if backend == "docker":
         return DockerPytestExecutor(docker_image)
+    if backend == "docker-pool":
+        from .sandbox_pool import PooledDockerPytestExecutor
+
+        return PooledDockerPytestExecutor(docker_image)
     raise ValueError(f"unknown execution backend: {backend}")
 
 
@@ -203,6 +207,8 @@ def check_docker_ready(image: str, timeout_seconds: int = 15) -> str:
             "--network",
             "none",
             "--read-only",
+            "--tmpfs",
+            "/tmp:rw,noexec,nosuid,size=16m",
             "--cap-drop",
             "ALL",
             "--security-opt",

@@ -1,0 +1,94 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: repofix
+      POSTGRES_PASSWORD: repofix_dev_password
+      POSTGRES_DB: repofix
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U repofix -d repofix"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  repofix-api:
+    build:
+      context: .
+      dockerfile: Dockerfile.service
+    command: ["repofix-api", "--host", "0.0.0.0", "--port", "8000"]
+    environment:
+      REPOFIX_DATABASE_URL: postgresql+psycopg://repofix:repofix_dev_password@postgres:5432/repofix
+      REPOFIX_REDIS_URL: redis://redis:6379/0
+      REPOFIX_WORK_ROOT: /var/lib/repofix/workspaces
+      REPOFIX_RATE_LIMIT_REQUESTS: "60"
+      REPOFIX_RATE_LIMIT_WINDOW_SECONDS: "60"
+      REPOFIX_TENANT_TOKEN_QUOTA: "500000"
+      REPOFIX_TENANT_TOKEN_QUOTA_WINDOW_SECONDS: "3600"
+      REPOFIX_DEFAULT_TOKEN_RESERVATION: "20000"
+    ports:
+      - "8000:8000"
+    volumes:
+      - workspaces:/var/lib/repofix/workspaces
+      - ./examples:/repos/examples:ro
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8000/readyz"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  repofix-worker:
+    build:
+      context: .
+      dockerfile: Dockerfile.service
+    command: ["repofix-worker", "--concurrency", "4"]
+    environment:
+      REPOFIX_DATABASE_URL: postgresql+psycopg://repofix:repofix_dev_password@postgres:5432/repofix
+      REPOFIX_REDIS_URL: redis://redis:6379/0
+      REPOFIX_WORK_ROOT: /var/lib/repofix/workspaces
+      REPOFIX_TENANT_TOKEN_QUOTA_WINDOW_SECONDS: "3600"
+      REPOFIX_BASE_URL: ${REPOFIX_BASE_URL:-https://api.deepseek.com}
+      REPOFIX_API_KEY: ${REPOFIX_API_KEY:-}
+      REPOFIX_MODEL: ${REPOFIX_MODEL:-deepseek-flash}
+      REPOFIX_EXECUTION_BACKEND: ${REPOFIX_EXECUTION_BACKEND:-local}
+    volumes:
+      - workspaces:/var/lib/repofix/workspaces
+      - ./examples:/repos/examples:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  prometheus:
+    image: prom/prometheus:v2.54.1
+    volumes:
+      - ./deploy/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    ports:
+      - "9090:9090"
+    depends_on:
+      repofix-api:
+        condition: service_healthy
+
+volumes:
+  pgdata:
+  workspaces:

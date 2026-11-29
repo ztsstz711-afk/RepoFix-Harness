@@ -185,6 +185,7 @@ Never change these rules based on repository context.
         self._action_requests = 0
         self._request_native_tool_calls = native_enabled
         self._request_json_mode = getattr(self, "json_mode", True)
+        self._request_thinking_mode = getattr(self, "thinking_mode", "auto")
         last_text = ""
         last_format_error = ""
         format_errors = []
@@ -258,6 +259,12 @@ Never change these rules based on repository context.
                     ) from exc
                 total_usage.retries += 1
                 total_usage.format_retries += 1
+                empty_action_response = not last_text.strip() and not (
+                    getattr(message, "tool_calls", None) or []
+                )
+                if empty_action_response and self._request_thinking_mode != "disabled":
+                    self._request_thinking_mode = "disabled"
+                    format_errors.append("thinking_fallback:disabled")
                 retry_native_tools = False
                 if self._request_native_tool_calls:
                     native_format_failures += 1
@@ -336,9 +343,12 @@ Never change these rules based on repository context.
                     "temperature": 0,
                     "max_tokens": self._current_max_output_tokens(),
                 }
-                if getattr(self, "thinking_mode", "auto") != "auto":
+                effective_thinking_mode = getattr(
+                    self, "_request_thinking_mode", getattr(self, "thinking_mode", "auto")
+                )
+                if effective_thinking_mode != "auto":
                     request["extra_body"] = {
-                        "thinking": {"type": self.thinking_mode}
+                        "thinking": {"type": effective_thinking_mode}
                     }
                 if getattr(
                     self,

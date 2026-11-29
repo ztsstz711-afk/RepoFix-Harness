@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "repofix-harness"
-version = "4.9.0"
+version = "5.0.0"
 requires-python = ">=3.10"
 # openai 1.40 passes the removed `proxies` argument to httpx 0.28+ during
 # client construction. Keep the transport in the compatible 0.27 series so a
@@ -13,6 +13,14 @@ dependencies = ["openai>=1.40.0", "httpx<0.28"]
 
 [project.optional-dependencies]
 dev = ["pytest>=8.4,<9"]
+server = [
+    "fastapi>=0.115.0",
+    "uvicorn[standard]>=0.30.0",
+    "sqlalchemy>=2.0.30",
+    "redis>=5.0.0",
+    "prometheus-client>=0.20.0",
+    "psycopg[binary]>=3.2.0",
+]
 
 [project.scripts]
 repofix = "repofix.cli:main"
@@ -20,10 +28,15 @@ repofix-eval = "repofix.eval_cli:main"
 repofix-runs = "repofix.runs_cli:main"
 repofix-doctor = "repofix.doctor_cli:main"
 repofix-compare = "repofix.comparison_cli:main"
+repofix-api = "repofix.server.cli:run_api"
+repofix-worker = "repofix.server.cli:run_worker"
 
 [tool.setuptools.packages.find]
 include = ["repofix*"]
 exclude = ["tests*", "examples*", "evals*", "docs*"]
+
+[tool.setuptools.package-data]
+"repofix.server" = ["static/*.html"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

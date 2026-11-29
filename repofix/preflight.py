@@ -45,7 +45,7 @@ class RepositoryPreflight:
         checks.append(PreflightCheck("repository", "pass", str(self.repo)))
         checks.append(PreflightCheck("execution_backend", "pass", self.execution_backend))
 
-        if self.execution_backend == "docker":
+        if self.execution_backend in {"docker", "docker-pool"}:
             try:
                 docker_detail = check_docker_ready(self.docker_image)
             except (FileNotFoundError, RuntimeError) as exc:
